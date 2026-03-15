@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Збери Здорову Тарілку</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary-green: #43a047;
+            --dark-green: #2e7d32;
+            --bg-color: #f1f8e9;
+            --text-color: #37474f;
+        }
+
+        body {
+            font-family: 'Montserrat', sans-serif;
+            background-color: var(--bg-color);
+            background-image: radial-gradient(#e8f5e9 1px, transparent 1px);
+            background-size: 20px 20px;
+            color: var(--text-color);
+            margin: 0;
+            padding: 10px; /* Менший відступ для мобільних */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 15px;
+        }
+
+        h1 {
+            color: var(--dark-green);
+            font-size: 1.5rem; /* Адаптивний розмір */
+            margin: 5px 0;
+            text-transform: uppercase;
+        }
+
+        h3 {
+            font-size: 0.9rem;
+            color: #558b2f;
+            background: white;
+            padding: 8px 15px;
+            border-radius: 50px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            display: inline-block;
+            margin: 5px 0;
+        }
+
+        /* Основний контейнер */
+        #game-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 20px;
+            width: 100%;
+            max-width: 1200px;
+            /* Важливо: для мобільних тарілка буде візуально першою */
+        }
+
+        /* === ТАРІЛКА (ПРАВА ПАНЕЛЬ -> ТЕПЕР ВЕРХНЯ НА МОБІЛЬНИХ) === */
+        #target-plate-wrapper {
+            flex: 1.5;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-width: 300px;
+            order: 2; /* На десктопі справа */
+        }
+
+        #target-plate {
+            width: 350px; /* Трохи менша базова ширина */
+            height: 350px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ffffff, #f0f0f0);
+            box-shadow: 
+                inset 0 0 20px rgba(0,0,0,0.1),
+                0 10px 30px rgba(0,0,0,0.15),
+                0 0 0 10px white,
+                0 0 0 11px #e0e0e0;
+            margin-bottom: 20px;
+            position: relative;
+            transition: transform 0.3s ease;
+            touch-action: none; /* Заборона зуму на тарілці */
+        }
+
+        .placed-food {
+            position: absolute;
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background-size: cover;
+            background-position: center;
+            box-shadow: 2px 4px 8px rgba(0,0,0,0.3);
+            border: 2px solid white;
+            animation: popIn 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none; /* Щоб не заважали клікати по тарілці для очищення */
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        /* === ПАЛІТРА ПРОДУКТІВ (ЛІВА ПАНЕЛЬ -> ТЕПЕР НИЖНЯ НА МОБІЛЬНИХ) === */
+        #food-palette {
+            flex: 1;
+            min-width: 300px;
+            background-color: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 15px;
+            border-radius: 20px;
+            box-shadow: 0 -5px 20px rgba(0, 0, 0, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.6);
+            max-height: 70vh;
+            overflow-y: auto;
+            order: 1; /* На десктопі зліва */
+            -webkit-overflow-scrolling: touch; /* Плавний скрол на iOS */
+        }
+
+        #food-palette h2 {
+            font-size: 1em;
+            color: #455a64;
+            border-bottom: 2px solid #e0e0e0;
+            padding-bottom: 5px;
+            margin: 15px 0 10px 0;
+            display: flex;
+            align-items: center;
+        }
+
+        .food-item {
+            width: 65px;
+            height: 65px;
+            margin: 5px;
+            display: inline-flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer; /* Курсор вказує, що можна клікати */
+            border-radius: 12px;
+            overflow: hidden;
+            background: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+            position: relative;
+            transition: transform 0.1s;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* Індикація натискання */
+        .food-item:active {
+            transform: scale(0.9);
+        }
+
+        .food-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            pointer-events: none;
+        }
+
+        /* Колірні маркери */
+        .food-item[data-type="vegetable"] { border-bottom: 3px solid #7bc043; }
+        .food-item[data-type="protein"] { border-bottom: 3px solid #e74c3c; }
+        .food-item[data-type="grain"] { border-bottom: 3px solid #f39c12; }
+        .food-item[data-type="healthy_fat"] { border-bottom: 3px solid #3498db; }
+
+        /* Кнопки */
+        .controls {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        #check-button {
+            padding: 12px 30px;
+            font-size: 1rem;
+            font-weight: 600;
+            border: none;
+            border-radius: 50px;
+            background: linear-gradient(135deg, #43a047, #2e7d32);
+            color: white;
+            box-shadow: 0 5px 15px rgba(46, 125, 50, 0.3);
+            width: 80%;
+            max-width: 300px;
+            cursor: pointer;
+        }
+
+        .instruction-text {
+            font-size: 0.8em;
+            color: #78909c;
+            text-align: center;
+            background: rgba(255,255,255,0.7);
+            padding: 5px 10px;
+            border-radius: 10px;
+        }
+
+        #result-message {
+            margin-top: 15px;
+            padding: 15px;
+            border-radius: 12px;
+            width: 90%;
+            font-size: 0.9em;
+            line-height: 1.4;
+            display: none; /* Ховаємо до кліку */
+        }
+        #result-message.show { display: block; animation: slideUp 0.3s ease; }
+
+        @keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .success { background-color: #e8f5e9; color: #1b5e20; border-left: 4px solid #43a047; }
+        .failure { background-color: #ffebee; color: #b71c1c; border-left: 4px solid #ef5350; }
+
+        /* ========================================= */
+        /* МЕДІА-ЗАПИТИ ДЛЯ МОБІЛЬНИХ (Phone Mode) */
+        /* ========================================= */
+        @media (max-width: 900px) {
+            #game-container {
+                flex-direction: column; /* Вертикальний стек */
+                gap: 10px;
+            }
+
+            /* ЗМІНА ПОРЯДКУ: Тарілка зверху (1), Продукти знизу (2) */
+            #target-plate-wrapper {
+                order: 1; 
+                width: 100%;
+                min-width: auto;
+                position: sticky; /* Щоб тарілка була завжди на виду, якщо треба */
+                top: 0;
+                z-index: 100; /* Поверх всього */
+                padding-bottom: 10px;
+            }
+
+            #food-palette {
+                order: 2;
+                width: 100%;
+                box-sizing: border-box;
+                max-height: none; /* Дозволяємо скролити вниз */
+                border-radius: 20px 20px 0 0;
+            }
+
+            /* Зменшуємо тарілку для телефонів */
+            #target-plate {
+                width: 280px;
+                height: 280px;
+                box-shadow: 
+                    inset 0 0 15px rgba(0,0,0,0.1),
+                    0 5px 15px rgba(0,0,0,0.1),
+                    0 0 0 8px white,
+                    0 0 0 9px #e0e0e0;
+            }
+            
+            .placed-food {
+                width: 55px;
+                height: 55px;
+            }
+
+            h1 { font-size: 1.2rem; }
+            #check-button { width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>🍽️ Тарілка здорового харчування 🍽️</h1>
+        <h3>📱 Натисни на продукт, щоб додати його в тарілку!</h3>
+    </header>
+
+    <div id="game-container">
+        <div id="food-palette">
+            <h2>🥦 Овочі та Фрукти</h2>
+            <div class="food-item" data-type="vegetable" data-img="https://drive.google.com/thumbnail?id=1mvxuBBV6w9Sj0tfm69ZPCflE5xK_r0kW&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1mvxuBBV6w9Sj0tfm69ZPCflE5xK_r0kW&sz=w1000"></div>
+            <div class="food-item" data-type="vegetable" data-img="https://drive.google.com/thumbnail?id=17avIMe_FpHFFBRDiwBMdxUbH28rcUds5&sz=w1000"><img src="https://drive.google.com/thumbnail?id=17avIMe_FpHFFBRDiwBMdxUbH28rcUds5&sz=w1000"></div>
+            <div class="food-item" data-type="vegetable" data-img="https://drive.google.com/thumbnail?id=1JWA23rOv3uB9KybWJ2TtYt5dsN5MIGQH&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1JWA23rOv3uB9KybWJ2TtYt5dsN5MIGQH&sz=w1000"></div>
+            <div class="food-item" data-type="vegetable" data-img="https://drive.google.com/thumbnail?id=1wkTTLh8kgDIbYW4XnPhxDlB93Xt3W1e9&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1wkTTLh8kgDIbYW4XnPhxDlB93Xt3W1e9&sz=w1000"></div>
+            <div class="food-item" data-type="vegetable" data-img="https://drive.google.com/thumbnail?id=12bDHPArPR-uDH95m60T_4DQ5FMTanxSC&sz=w1000"><img src="https://drive.google.com/thumbnail?id=12bDHPArPR-uDH95m60T_4DQ5FMTanxSC&sz=w1000"></div>
+            <div class="food-item" data-type="vegetable" data-img="https://drive.google.com/thumbnail?id=1ZMwhz5hF0yzKmTqqelUv58wFbx-e5FDs&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1ZMwhz5hF0yzKmTqqelUv58wFbx-e5FDs&sz=w1000"></div>
+
+            <h2>🥩 Білки</h2>
+            <div class="food-item" data-type="protein" data-img="https://drive.google.com/thumbnail?id=1UYF3gYs_yNnc3hTQ9PXGG0G9PJ2YVW21&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1UYF3gYs_yNnc3hTQ9PXGG0G9PJ2YVW21&sz=w1000"></div>
+            <div class="food-item" data-type="protein" data-img="https://drive.google.com/thumbnail?id=1qooiT5tfuVAZJAl9_VouQikku82795dw&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1qooiT5tfuVAZJAl9_VouQikku82795dw&sz=w1000"></div>
+            <div class="food-item" data-type="protein" data-img="https://drive.google.com/thumbnail?id=1dQSztr7PzZM1jZUfh70e7DalQh-zdGfU&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1dQSztr7PzZM1jZUfh70e7DalQh-zdGfU&sz=w1000"></div>
+            <div class="food-item" data-type="protein" data-img="https://drive.google.com/thumbnail?id=1S3hOsjPBjgGMHqBZQ4Gov0o82tOSoIOr&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1S3hOsjPBjgGMHqBZQ4Gov0o82tOSoIOr&sz=w1000"></div>
+            <div class="food-item" data-type="protein" data-img="https://drive.google.com/thumbnail?id=1JtZ7fciQcBlJNSF3T_U6UnrLAxKDoepX&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1JtZ7fciQcBlJNSF3T_U6UnrLAxKDoepX&sz=w1000"></div>
+            <div class="food-item" data-type="protein" data-img="https://drive.google.com/thumbnail?id=12WBtXYOjj7YA2Nc3M1nckWU-4ZDhVJSO&sz=w1000"><img src="https://drive.google.com/thumbnail?id=12WBtXYOjj7YA2Nc3M1nckWU-4ZDhVJSO&sz=w1000"></div>
+
+            <h2>🍚 Злаки</h2>
+            <div class="food-item" data-type="grain" data-img="https://drive.google.com/thumbnail?id=1VxaZx2xvoFSvs0e06s3K1vbUOX0qf5ae&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1VxaZx2xvoFSvs0e06s3K1vbUOX0qf5ae&sz=w1000"></div>
+            <div class="food-item" data-type="grain" data-img="https://drive.google.com/thumbnail?id=1ZWtUPf-Sd81l0xgTt90DB06KJrdvhidR&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1ZWtUPf-Sd81l0xgTt90DB06KJrdvhidR&sz=w1000"></div>
+            <div class="food-item" data-type="grain" data-img="https://drive.google.com/thumbnail?id=1LMFMB9v16AuOvnV3rD2mVkqsLW-Q2Is6&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1LMFMB9v16AuOvnV3rD2mVkqsLW-Q2Is6&sz=w1000"></div>
+            <div class="food-item" data-type="grain" data-img="https://drive.google.com/thumbnail?id=1VW3HKp2TxgOC9UiW950f4u075pd5hoxk&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1VW3HKp2TxgOC9UiW950f4u075pd5hoxk&sz=w1000"></div>
+            <div class="food-item" data-type="grain" data-img="https://drive.google.com/thumbnail?id=1HsY25J6nA2IjUASAOAJyifTf9IE2t5QY&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1HsY25J6nA2IjUASAOAJyifTf9IE2t5QY&sz=w1000"></div>
+            <div class="food-item" data-type="grain" data-img="https://drive.google.com/thumbnail?id=1H7qAT6t1nma_ztfYTc8qHC2ltzAEU3Tb&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1H7qAT6t1nma_ztfYTc8qHC2ltzAEU3Tb&sz=w1000"></div>
+
+            <h2>🥑 Жири</h2>
+            <div class="food-item" data-type="healthy_fat" data-img="https://drive.google.com/thumbnail?id=1fnCLwGaMV06bj2bfT98vUsVnfI86K803&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1fnCLwGaMV06bj2bfT98vUsVnfI86K803&sz=w1000"></div>
+            <div class="food-item" data-type="healthy_fat" data-img="https://drive.google.com/thumbnail?id=1OmCEXTWSjd-_azsHfhq8-dlIqtRmjF5N&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1OmCEXTWSjd-_azsHfhq8-dlIqtRmjF5N&sz=w1000"></div>
+            <div class="food-item" data-type="healthy_fat" data-img="https://drive.google.com/thumbnail?id=1LhEE-4_xE6UUHH8I9inAq89MeZ1kcjoy&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1LhEE-4_xE6UUHH8I9inAq89MeZ1kcjoy&sz=w1000"></div>
+            <div class="food-item" data-type="healthy_fat" data-img="https://drive.google.com/thumbnail?id=12LfD0jI7SFibHpmHbgJSIAn88NAO-M4x&sz=w1000"><img src="https://drive.google.com/thumbnail?id=12LfD0jI7SFibHpmHbgJSIAn88NAO-M4x&sz=w1000"></div>
+            <div class="food-item" data-type="healthy_fat" data-img="https://drive.google.com/thumbnail?id=1_-5sc7-kiThvIo1uy2xYpLjaEeTmJ-MZ&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1_-5sc7-kiThvIo1uy2xYpLjaEeTmJ-MZ&sz=w1000"></div>
+            <div class="food-item" data-type="healthy_fat" data-img="https://drive.google.com/thumbnail?id=1m0HDyyIeg8hthM7dgsMAoKzxgR_RyjPo&sz=w1000"><img src="https://drive.google.com/thumbnail?id=1m0HDyyIeg8hthM7dgsMAoKzxgR_RyjPo&sz=w1000"></div>
+            
+            <div style="height: 50px;"></div> </div>
+
+        <div id="target-plate-wrapper">
+            <div id="target-plate"></div>
+            
+            <div class="controls">
+                <button id="check-button">Перевірити Баланс</button>
+                <span class="instruction-text"> ✌️ Подвійний клік по тарілці - очистить її</span>
+            </div>
+            <div id="result-message"></div>
+        </div>
+    </div>
+
+    <script>
+        const targetPlate = document.getElementById('target-plate');
+        const foodItems = document.querySelectorAll('.food-item');
+        const checkButton = document.getElementById('check-button');
+        const resultMessage = document.getElementById('result-message');
+        
+        const plateCounts = { vegetable: 0, protein: 0, grain: 0, healthy_fat: 0 };
+
+        // === ФУНКЦІЯ ДОДАВАННЯ НА ТАРІЛКУ (УНІВЕРСАЛЬНА) ===
+        function addFoodToPlate(type, imgUrl) {
+            const newFood = document.createElement('div');
+            newFood.className = 'placed-food';
+            newFood.style.backgroundImage = `url(${imgUrl})`;
+            newFood.setAttribute('data-type', type);
+
+            // Випадкова позиція всередині кола
+            // Використовуємо полярні координати для рівномірного розподілу
+            const plateSize = targetPlate.clientWidth;
+            const itemSize = document.querySelector('.placed-food') ? document.querySelector('.placed-food').clientWidth : (plateSize < 300 ? 55 : 70);
+            
+            const radius = (plateSize / 2) - (itemSize / 1.5); // Радіус розміщення
+            const angle = Math.random() * 2 * Math.PI; // Випадковий кут
+            const r = Math.sqrt(Math.random()) * radius; // Випадкова відстань від центру (sqrt для рівномірності)
+
+            const x = (plateSize / 2) + r * Math.cos(angle) - (itemSize / 2);
+            const y = (plateSize / 2) + r * Math.sin(angle) - (itemSize / 2);
+
+            newFood.style.left = `${x}px`;
+            newFood.style.top = `${y}px`;
+
+            targetPlate.appendChild(newFood);
+            plateCounts[type]++;
+            
+            // Вібрація для телефонів (haptic feedback)
+            if (navigator.vibrate) navigator.vibrate(20);
+        }
+
+        // === ОБРОБКА КЛІКІВ/ТАПІВ (Головне для мобільних) ===
+        foodItems.forEach(item => {
+            item.addEventListener('click', (e) => {
+                const type = item.getAttribute('data-type');
+                const img = item.getAttribute('data-img');
+                
+                // Ефект натискання
+                item.style.transform = "scale(0.9)";
+                setTimeout(() => item.style.transform = "scale(1)", 150);
+
+                addFoodToPlate(type, img);
+            });
+            
+            // Зберігаємо Drag&Drop для десктопу (якщо хтось звик)
+            item.setAttribute('draggable', 'true');
+            item.addEventListener('dragstart', (e) => {
+                e.dataTransfer.setData('text/plain', JSON.stringify({
+                    type: item.getAttribute('data-type'),
+                    img: item.getAttribute('data-img')
+                }));
+            });
+        });
+
+        // Drop для десктопу
+        targetPlate.addEventListener('dragover', (e) => e.preventDefault());
+        targetPlate.addEventListener('drop', (e) => {
+            e.preventDefault();
+            try {
+                const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                addFoodToPlate(data.type, data.img); // Використовуємо ту саму функцію
+            } catch(err) {}
+        });
+
+        // === ПЕРЕВІРКА РЕЗУЛЬТАТУ ===
+        checkButton.addEventListener('click', () => {
+            const total = Object.values(plateCounts).reduce((a, b) => a + b, 0);
+            resultMessage.className = 'show'; // Показуємо блок
+
+            if (total === 0) {
+                resultMessage.innerHTML = '🥄 <strong>Тарілка порожня!</strong> Тапніть на продукти, щоб додати їх.';
+                resultMessage.classList.add('failure');
+                resultMessage.classList.remove('success');
+                return;
+            }
+
+            const getPct = (cnt) => ((cnt / total) * 100).toFixed(0);
+            const v = getPct(plateCounts.vegetable);
+            const p = getPct(plateCounts.protein);
+            const g = getPct(plateCounts.grain);
+            const f = getPct(plateCounts.healthy_fat);
+
+            // Логіка перевірки
+            let msg = `<div style="margin-bottom:8px; font-weight:bold; border-bottom:1px solid #ddd; padding-bottom:5px;">📊 Баланс:</div>
+                       🥬 Овочі: ${v}% | 🥩 Білок: ${p}% <br> 🍚 Злаки: ${g}% | 🥑 Жири: ${f}%<br><br>`;
+            
+            const isHealthy = v >= 40 && p >= 20 && g >= 20 && f <= 20;
+
+            if (isHealthy) {
+                msg += '🎉 <strong>Супер!</strong> Ідеальний баланс.';
+                resultMessage.className = 'show success';
+            } else {
+                resultMessage.className = 'show failure';
+                if (v < 40) msg += '👉 Додайте більше <strong>овочів</strong>.<br>';
+                if (p < 20) msg += '👉 Додайте трохи <strong>білка</strong>.<br>';
+                if (g < 20) msg += '👉 Не забудьте про <strong>вуглеводи</strong>.<br>';
+                if (f > 20) msg += '⚠️ Жирів забагато, будьте обережні.';
+                if (!msg.includes('👉') && !msg.includes('⚠️')) msg += 'Спробуйте вирівняти пропорції.';
+            }
+            resultMessage.innerHTML = msg;
+            
+            // Скрол до результату на мобільному
+            resultMessage.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        });
+
+        // Очищення
+        targetPlate.addEventListener('dblclick', () => {
+            targetPlate.innerHTML = '';
+            for (let k in plateCounts) plateCounts[k] = 0;
+            resultMessage.classList.remove('show');
+            if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
+        });
+    </script>
+</body>
+</html>
